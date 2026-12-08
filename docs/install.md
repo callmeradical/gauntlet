@@ -105,6 +105,60 @@ for f in ~/Dev/gauntlet/plugins/gauntlet/pi-agents/*.md; do ln -sf "$f" ~/.pi/ag
 
 epsilon's gauntlet tools come from pi-mcp-adapter: add the server to `~/.pi/agent/mcp.json` as `"gauntlet": {"command": "<home>/.local/bin/gauntlet"}` and restart pi. A `subagents.agentOverrides.<name>.tools` entry in pi's `settings.json` replaces the agent's list, so remove any you no longer need.
 
+### 7. goose (optional)
+
+goose gets the skills from the plugin, the agents from generated copies, and the server as an extension. Do this after the cutover, if you run it.
+
+**Skills.** `goose plugin install` can't read this repo: it looks for the plugin at the repo root, and here it sits in `plugins/gauntlet/` behind a marketplace. Link the clone into goose's plugin folder and register it:
+
+```sh
+mkdir -p ~/.agents/plugins
+ln -sfn ~/Dev/gauntlet/plugins/gauntlet ~/.agents/plugins/gauntlet
+```
+
+```yaml
+# ~/.config/goose/config.yaml
+plugins:
+  /Users/<you>/.agents/plugins/gauntlet:
+    enabled: true
+```
+
+`goose skills list` should then show the five skills with a location under `~/.agents/plugins/gauntlet/skills/`. A loose skill with the same name (for example `~/.claude/skills/handoff`) takes precedence over the plugin's, so remove any you want the plugin to own.
+
+**Agents.** goose reads agents from `~/.goose/agents/`, `~/.agents/agents/` and `~/.claude/agents/`, and on a name clash `~/.goose/agents/` wins. Point `~/.goose/agents` at the generated goose copies, not `agents/`: the files in `agents/` call each other `gauntlet:<role>` and use Claude Code tools (`Agent`, `SendMessage`) that goose doesn't have. goose skips agent files that are symlinks, so link the folder, not the files:
+
+```sh
+ln -sfn ~/Dev/gauntlet/plugins/gauntlet/goose-agents ~/.goose/agents
+```
+
+If `~/.goose/agents` already holds agents of your own, copy the seven files in instead (`cp ~/Dev/gauntlet/plugins/gauntlet/goose-agents/*.md ~/.goose/agents/`) and copy them again after each update.
+
+**Server.** Add the gauntlet server as a goose extension so epsilon gets `loop_start`, `worktree_new` and the rest. This uses the terminal command from step 4:
+
+```yaml
+# ~/.config/goose/config.yaml
+extensions:
+  gauntlet:
+    enabled: true
+    type: stdio
+    name: gauntlet
+    description: Gauntlet loops, worktrees, merge locks and status
+    cmd: /Users/<you>/.local/bin/gauntlet
+    args: []
+    envs: {}
+    timeout: 300
+```
+
+Restart goose. `load()` lists the seven agents; goose caches the list, so a running session may show the old one until it rescans.
+
+**Running a loop in goose.** goose subagents can't start subagents, so epsilon runs in your main session rather than as a delegate:
+
+```
+Load the epsilon agent and build openspec change add-export as loop export, integrating into main.
+```
+
+epsilon then starts delta, alpha, beta, gamma and eta with `delegate`. alpha can't start zeta itself, so it ends its turn with a `ZETA QUESTION`; epsilon runs zeta and resumes alpha with the answer. goose enforces no per-agent tool list, so beta, eta and zeta carry their read-only limits as instructions. When epsilon hands off, it stops and asks you to start a new goose session that loads `epsilon` and continues from the handoff.
+
 ## Updating
 
 Update only while no loop is running. A loop should end on the definitions it started with, so check first:
@@ -119,4 +173,4 @@ Then update the clone and the plugin together:
 git -C ~/Dev/gauntlet pull --ff-only
 ```
 
-In Claude Code, run `/plugin marketplace update gauntlet`, update `gauntlet@gauntlet` from the `/plugin` menu, and restart Claude Code. The clone matters too: the terminal command and the symlinks in `~/.augy`, `~/.agents` and `~/.pi/agent/agents` read from it. Run `/reload` in pi, or restart it, to pick up changed agents.
+In Claude Code, run `/plugin marketplace update gauntlet`, update `gauntlet@gauntlet` from the `/plugin` menu, and restart Claude Code. The clone matters too: the terminal command and the symlinks in `~/.augy`, `~/.agents`, `~/.goose/agents` and `~/.pi/agent/agents` read from it. Run `/reload` in pi, or restart it, to pick up changed agents; restart goose.
