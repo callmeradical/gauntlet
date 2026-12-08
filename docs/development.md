@@ -9,14 +9,15 @@ The checks, all of which must pass:
 ```sh
 python3 -m unittest discover -s tests -v
 /usr/bin/python3 -m unittest discover -s tests -v   # Python 3.9
-python3 -m py_compile plugins/gauntlet/server/gauntlet.py scripts/cutover.py scripts/build_pi_agents.py
-python3 scripts/build_pi_agents.py --check   # pi-agents/ matches agents/
+python3 -m py_compile plugins/gauntlet/server/gauntlet.py scripts/cutover.py scripts/build_pi_agents.py scripts/build_goose_agents.py
+python3 scripts/build_pi_agents.py --check      # pi-agents/ matches agents/
+python3 scripts/build_goose_agents.py --check   # goose-agents/ matches agents/
 openspec validate package-gauntlet-plugin --strict
 ```
 
 Tests use temp folders, temp git repos and a fake `HOME`, so they never touch your real `~/.claude` or `~/.local/state/gauntlet`. To try the plugin without installing it, run `claude --plugin-dir plugins/gauntlet`.
 
-After editing an agent in `plugins/gauntlet/agents/`, run `python3 scripts/build_pi_agents.py` to regenerate `plugins/gauntlet/pi-agents/`.
+After editing an agent in `plugins/gauntlet/agents/`, run `python3 scripts/build_pi_agents.py` and `python3 scripts/build_goose_agents.py` to regenerate `plugins/gauntlet/pi-agents/` and `plugins/gauntlet/goose-agents/`.
 
 ## Releasing
 

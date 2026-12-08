@@ -42,6 +42,8 @@ Back to the [README](../README.md).
 
 **Tool names per harness.** Each harness gets only its own tool names. Claude Code reads `plugins/gauntlet/agents/*.md`: `tools:` lists Claude Code names (`Read`, `Bash`, `Agent`, `mcp__plugin_gauntlet_gauntlet__*`, ...). The same files carry pi's list in `pi-tools:` (and pi-only settings such as `pi-async:`), which Claude Code ignores. pi-subagents reads the generated copies in `plugins/gauntlet/pi-agents/*.md`, where each `pi-<key>` replaces `<key>`. `scripts/build_pi_agents.py` writes them; `--check` fails when they are stale, and the tests run it. Edit only `agents/`, then run the script.
 
+**goose.** goose reads only `name` and `description` from an agent file and enforces no tool list, and its subagents cannot start subagents. `scripts/build_goose_agents.py` writes `plugins/gauntlet/goose-agents/*.md` from `agents/`: it keeps `name` and `description` (plus any `goose-<key>` override as `<key>`), drops `tools` and the `pi-*` keys, rewrites `gauntlet:<role>` to `<role>` (the goose `delegate` and `load` source), replaces `SendMessage` with `delegate` and `resume` and `${CLAUDE_PLUGIN_ROOT}` with `~/.agents/plugins/gauntlet`, and adds a "Running in goose" section derived from the source `tools:` list. Roles without `Write` or `Edit` (beta, eta, zeta) are told not to change files, and roles without `Bash` (eta, zeta) to use the shell only to read. epsilon runs in the main session and starts every role with `delegate`; alpha, which can't start zeta in goose, ends its turn with a `ZETA QUESTION` that epsilon answers by running zeta and resuming alpha. `--check` fails when the copies are stale, and the tests run it.
+
 | Agent | Claude Code `tools` | pi `tools` |
 |---|---|---|
 | alpha | `Read, Write, Edit, Bash, Glob, Grep, Skill, WebFetch, WebSearch, Agent` | `read, bash, edit, write, grep, find, ls, subagent` |
@@ -66,9 +68,11 @@ plugins/gauntlet/
   .mcp.json                         Claude Code MCP config
   agents/                           the seven agents (Claude Code; source of truth)
   pi-agents/                        generated pi-subagents copies (scripts/build_pi_agents.py)
+  goose-agents/                     generated goose copies (scripts/build_goose_agents.py)
   skills/                           the five skills
   server/gauntlet.py                MCP server and CLI
 scripts/build_pi_agents.py          regenerates pi-agents/ from agents/ (--check: fail if stale)
+scripts/build_goose_agents.py       regenerates goose-agents/ from agents/ (--check: fail if stale)
 scripts/cutover.py                  switches a machine from loose copies to the plugin
 examples/controltower.gauntlet.json ControlTower's project config
 tests/                              python3 -m unittest discover -s tests
