@@ -154,7 +154,7 @@ class PiToolsTest(unittest.TestCase):
                 continue
             with self.subTest(agent=name):
                 mirrored = {"Read": "read", "Bash": "bash", "Edit": "edit", "Write": "write", "Grep": "grep", "Glob": "find"}
-                claude = {t.strip() for t in helpers.read_frontmatter(os.path.join(AGENTS_DIR, name + ".md"))["tools"].split(",")}
+                claude = set(helpers.parse_list(helpers.read_frontmatter(os.path.join(AGENTS_DIR, name + ".md"))["tools"]))
                 expected = {pi for c, pi in mirrored.items() if c in claude}
                 if "Glob" in claude:
                     expected.add("ls")

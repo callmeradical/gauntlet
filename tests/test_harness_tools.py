@@ -34,7 +34,7 @@ CLAUDE_READ_ONLY = {"Read", "Glob", "Grep", "Skill", "WebFetch", "WebSearch"}
 
 
 def split(value):
-    return [t.strip() for t in value.split(",") if t.strip()]
+    return helpers.parse_list(value)
 
 
 def claude_tools(name):
@@ -83,6 +83,15 @@ class ClaudeListsTest(unittest.TestCase):
         for name in ("eta", "zeta"):
             with self.subTest(agent=name):
                 self.assertTrue(set(claude_tools(name) or ["missing"]) <= CLAUDE_READ_ONLY, claude_tools(name))
+
+    def test_agent_tools_use_yaml_list_syntax(self):
+        for name in ROLES:
+            meta = helpers.read_frontmatter(os.path.join(AGENTS_DIR, name + ".md"))
+            if "tools" not in meta:
+                continue
+            with self.subTest(agent=name):
+                raw = meta["tools"].strip()
+                self.assertTrue(raw.startswith("[") and raw.endswith("]"), raw)
 
 
 class PiListsTest(unittest.TestCase):

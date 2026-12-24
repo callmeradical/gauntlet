@@ -22,7 +22,7 @@ class EtaTest(unittest.TestCase):
         path = os.path.join(AGENTS_DIR, "eta.md")
         meta = helpers.read_frontmatter(path)
         self.assertEqual(meta.get("name"), "eta")
-        tools = {t.strip() for t in meta.get("tools", "").split(",") if t.strip()}
+        tools = set(helpers.parse_list(meta.get("tools", "")))
         expected = {"Read", "Glob", "Grep", "Skill", "WebFetch", "WebSearch"}
         self.assertEqual(tools, expected)
 

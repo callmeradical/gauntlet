@@ -229,6 +229,16 @@ def _block_scalar(style, chomp, lines):
     return text if chomp == "-" else text + "\n"
 
 
+def parse_list(value):
+    """Parse a frontmatter list from either a comma-separated string or a YAML flow list."""
+    if not value:
+        return []
+    text = value.strip()
+    if text.startswith("[") and text.endswith("]"):
+        text = text[1:-1]
+    return [_unquote(item.strip()) for item in text.split(",") if item.strip()]
+
+
 def read_frontmatter(path):
     """Parse a markdown file's YAML frontmatter: `key: value`, plus `>` and `|` block scalars.
 

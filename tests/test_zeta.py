@@ -25,7 +25,7 @@ def body():
 
 
 def tools():
-    return [t.strip() for t in helpers.read_frontmatter(ZETA).get("tools", "").split(",") if t.strip()]
+    return helpers.parse_list(helpers.read_frontmatter(ZETA).get("tools", ""))
 
 
 def flat(text):

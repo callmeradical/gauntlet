@@ -109,6 +109,12 @@ class ReadFrontmatterTest(unittest.TestCase):
         path = self._write("# no frontmatter\n")
         self.assertEqual(helpers.read_frontmatter(path), {})
 
+    def test_parse_list_handles_comma_strings_and_yaml_flow_lists(self):
+        self.assertEqual(helpers.parse_list("Read, Write, Agent"), ["Read", "Write", "Agent"])
+        self.assertEqual(helpers.parse_list('["Read", "Write", "Agent"]'), ["Read", "Write", "Agent"])
+        self.assertEqual(helpers.parse_list("[Read, Write]"), ["Read", "Write"])
+        self.assertEqual(helpers.parse_list(""), [])
+
 
 class PluginPathTest(unittest.TestCase):
     def test_plugin_points_at_plugin_dir(self):

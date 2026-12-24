@@ -1,7 +1,7 @@
 ---
 name: beta
 description: Critic agent for the gauntlet-loop — fresh-context, harsh evaluator of gauntlet:alpha's output against a concrete bar
-tools: Read, Bash, Glob, Grep, Skill, WebFetch, WebSearch
+tools: ["Read", "Bash", "Glob", "Grep", "Skill", "WebFetch", "WebSearch"]
 pi-tools: read, bash, grep, find, ls
 ---
 

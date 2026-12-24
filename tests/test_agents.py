@@ -59,7 +59,7 @@ def body(agent):
 
 
 def tools(agent):
-    return {t.strip() for t in helpers.read_frontmatter(path(agent))["tools"].split(",") if t.strip()}
+    return set(helpers.parse_list(helpers.read_frontmatter(path(agent))["tools"]))
 
 
 def blocks(agent):
