@@ -112,9 +112,22 @@ class LocationsTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(TEMPLATE))
         html = read(TEMPLATE)
         self.assertTrue(html.lstrip().lower().startswith("<!doctype html>"))
-        for placeholder in ("{{LOOP_ID}}", "{{PROJECT}}", "{{CHANGE}}", "{{MERGED}}", "{{VERDICT}}"):
+        for placeholder in (
+            "{{LOOP_ID}}", "{{PROJECT}}", "{{CHANGE}}", "{{MERGED}}", "{{VERDICT}}",
+            "{{SLICE_SLUG}}", "{{TASK_ID}}", "{{TASK_TITLE}}", "{{TASK_STATUS_CLASS}}",
+            "{{TASK_BASE}}", "{{TASK_HEAD}}", "{{TASK_MERGE}}",
+        ):
             self.assertIn(placeholder, html)
         self.assertNotRegex(html, r"(?i)<script|<link\b|\b(src|href)\s*=\s*[\"']?(https?:)?//")
+        self.assertIn('href="#{{SLICE_SLUG}}-{{TASK_ID}}"', html)
+        self.assertIn('id="{{SLICE_SLUG}}-{{TASK_ID}}"', html)
+        self.assertIn('href="#{{SLICE_SLUG}}"', html)
+        self.assertIn('id="{{SLICE_SLUG}}"', html)
+        self.assertIn("@media (prefers-color-scheme: dark)", html)
+        self.assertIn("@media (prefers-reduced-motion: reduce)", html)
+        self.assertIn("@keyframes pulse-ring", html)
+        for cls in ("queued", "building", "review", "hold", "pass", "merged", "stopped"):
+            self.assertIn(f".cube.{cls}", html)
 
 
 class PluginReferencesTest(unittest.TestCase):
@@ -188,8 +201,8 @@ class ServerToolsTest(unittest.TestCase):
         cls.server = helpers.load_server()
         cls.text = read(skill_md("gauntlet-loop"))
 
-    def test_gauntlet_loop_names_all_nine_server_tools(self):
-        self.assertEqual(len(self.server.TOOLS), 9)
+    def test_gauntlet_loop_names_all_server_tools(self):
+        self.assertEqual(len(self.server.TOOLS), 15)
         for tool in self.server.TOOLS:
             with self.subTest(tool=tool):
                 self.assertIn(f"`{tool}`", self.text)

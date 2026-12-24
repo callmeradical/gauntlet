@@ -57,6 +57,7 @@ class ControlTowerExampleTest(ConfigReadMixin, unittest.TestCase):
                 ],
                 "setup": "npm run rebuild:node",
                 "handoff": {"context_threshold": 0.65},
+                "review": {"gate": "none", "factoryfloor_url": "http://127.0.0.1:7420"},
             },
         )
 

@@ -97,6 +97,7 @@ class ConfigCommandTest(CliTestCase):
                     "checks": [],
                     "setup": None,
                     "handoff": {"context_threshold": 0.65},
+                    "review": {"gate": "none", "factoryfloor_url": "http://127.0.0.1:7420"},
                 },
             },
         )
@@ -152,6 +153,7 @@ class PathLinkTest(CliTestCase):
                     "checks": [],
                     "setup": None,
                     "handoff": {"context_threshold": 0.65},
+                    "review": {"gate": "none", "factoryfloor_url": "http://127.0.0.1:7420"},
                 },
             },
         )

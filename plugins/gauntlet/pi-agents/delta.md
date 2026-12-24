@@ -21,6 +21,11 @@ do not edit project code.
 - **Judgeable alone.** Each slice maps to named requirements and scenarios,
   so a reviewer with no other context can return PASS or HOLD.
 - **Small.** One build session per slice. Split anything larger.
+- **Human-reviewable tasks inside each slice.** Decompose every slice
+  (including the tracer) into an ordered list of small, independently
+  reviewable tasks numbered `t1`, `t2`, ..., `tN` (slice-scoped, resetting
+  at `t1` per slice). Each task represents one focused unit of change an
+  operator can inspect in a few minutes.
 
 ## Steps
 
@@ -30,7 +35,9 @@ do not edit project code.
 2. Identify the shared contracts and place them in the tracer.
 3. Assign every requirement and task to exactly one slice. Leftovers (docs,
    ticking tasks) go to the integration step.
-4. Plan the merge: files per slice, expected conflicts, merge order.
+4. Decompose each slice into slice-scoped tasks (`t1`..`tN`) with explicit
+   `depends_on` edges (`[]` or earlier task IDs in the same slice).
+5. Plan the merge: files per slice, expected conflicts, merge order.
 
 ## Output
 
@@ -40,11 +47,18 @@ For the tracer and each slice:
 - **Spec coverage:** requirement names, scenarios, tasks.md ids.
 - **Files:** created and edited, with what changes in each.
 - **Depends on:** tracer, or nothing.
+- **Tasks (`t1..tN`, slice-scoped):** ordered list where each task specifies:
+  - `id` (`t1`, `t2`, ..., `tN`, matching `^t[1-9][0-9]*$`)
+  - `title` (concise human-readable label)
+  - `outcome` (one focused, reviewable behavior or unit)
+  - `files` / seams touched
+  - `verification` (the exact test or check proving the task)
+  - `depends_on` (`[]` or prior task IDs within this slice)
 - **Builder brief** (for `gauntlet:alpha`): the outcome to deliver, not a
-  prescribed implementation, plus environment constraints, plus the **seams
-  under test**: the slice's spec scenarios and the design interfaces its
-  tests sit at. These come from the OpenSpec change; the builder does not
-  confirm them with anyone.
+  prescribed implementation, plus environment constraints, plus the slice's
+  ordered `t1..tN` tasks and the **seams under test**: the slice's spec
+  scenarios and the design interfaces its tests sit at. These come from the
+  OpenSpec change; the builder does not confirm them with anyone.
 - **Critic bar** (for `gauntlet:beta` only, never shown to `gauntlet:alpha`):
   requirements and scenarios to check, existing patterns to match, and the
   verification (tests, commands, in-app checks) that must hold. Every bar

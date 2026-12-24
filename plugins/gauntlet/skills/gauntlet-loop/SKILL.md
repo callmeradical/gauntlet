@@ -104,19 +104,25 @@ phase), and the environment constraints below. epsilon then runs:
 
 1. **Slice:** register the loop with `loop_start`, then `gauntlet:delta` →
    plan saved as `openspec/changes/<change>/slices.<loop>.md` without the
-   critic bars (epsilon keeps those for beta).
+   critic bars (epsilon keeps those for beta). Register each slice's
+   slice-scoped tasks (`t1..tN`) with `task_plan`.
 2. **Tracer:** the thinnest end-to-end slice carrying the shared contracts
-   (schema, types, signatures). `gauntlet:alpha` ⇄ `gauntlet:beta` until PASS,
-   merge, full checks.
+   (schema, types, signatures). `gauntlet:alpha` executes each task via
+   `task_start`, `task_update`, and `task_merge` (ephemeral task branches
+   merged `--no-ff` into the slice branch), then `gauntlet:beta` reviews until
+   PASS, merge, full checks.
 3. **Fan out:** one worktree and branch per remaining slice from
    `worktree_new`, alphas in parallel; a fresh beta for each as it finishes;
    HOLD back to that alpha. Record each slice's worktree, branch, status,
    round, commit, and verdict with `loop_update`.
-4. **Merge:** PASSed slices one at a time in delta's merge order, each under
-   the merge lock (`lock_acquire` before, `lock_release` after), full checks
-   after each; a merge that breaks something goes back to its alpha and needs
-   a fresh PASS. Right after each merge, `worktree_rm` for that slice removes
-   its worktree and branch.
+4. **Merge:** PASSed slices one at a time in delta's merge order. When
+   `.gauntlet.json` enables `review.gate = "human"`, check `review_check`
+   before merging (routing change requests back to alpha + beta; no extra
+   post-human adversarial pass). Merge each slice under the merge lock
+   (`lock_acquire` before, `lock_release` after), full checks after each; a
+   merge that breaks something goes back to its alpha and needs a fresh PASS.
+   Right after each merge, `worktree_rm` for that slice removes its worktree
+   and branch (and `task_rm` cleans any leftover merged task worktrees).
 5. **Integrate:** docs and tasks.md, final full run, final gamma, `loop_end`,
    report. The integration worktree and any unmerged slices stay for the user,
    who removes them with `gauntlet worktree rm <loop>` (it keeps anything
@@ -165,10 +171,12 @@ shared integration branch hold its merge lock: `lock_acquire` before,
 
 `gauntlet:gamma` writes `~/wiki/features/<project>-<loop>-progress.html` from
 the template `references/progress.html` in this skill's folder: header with
-loop id, a summary (merged/total, tests, current and next step), a slice table
-with the latest verdict (HOLD gaps verbatim), a timeline, and open items. It
-writes no other wiki file and never commits the wiki. In single-loop mode, run
-`gauntlet:gamma` at the end, or skip it for short tasks.
+loop id, a summary (merged/total, tests, current and next step), a slice-grouped
+cube grid (`t1..tN`, with active work signifiers and legacy slice fallback), a
+slice table with the latest verdict (HOLD gaps verbatim), a tasks detail table,
+a timeline, and open items. It writes no other wiki file and never commits the
+wiki. In single-loop mode, run `gauntlet:gamma` at the end, or skip it for
+short tasks.
 
 ## Context handoffs
 

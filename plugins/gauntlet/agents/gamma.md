@@ -42,9 +42,16 @@ structure and styles. If the template is missing, build the same sections:
 - **Header:** loop id, project, change, integration branch, last updated
   (local time).
 - **Summary:** slices merged / total, tests, current step, next step.
-- **Slice table**, tracer first: name, status (queued, building, in review,
-  HOLD, PASS, merged, stopped), round, builder, latest commit, tests, latest
-  verdict (HOLD gap verbatim).
+- **Work Grid:** grouped by slice (tracer first), rendering one compact
+  color-coded cube per task (`t1..tN`) linking to `#<slice>-<task>` with an
+  active work signifier on `building` and `review` cubes; when a slice has no
+  decomposed tasks, fall back to one slice cube linking to `#<slice>`.
+- **Slice table**, tracer first (each row carrying `id="<slice>"`): name,
+  status (queued, building, in review, HOLD, PASS, merged, stopped), round,
+  builder, latest commit, tests, latest verdict (HOLD gap verbatim).
+- **Tasks table** (omitted for legacy loops without decomposed tasks; each
+  row carrying `id="<slice>-<task>"`): `<slice>/<task>` + title, status,
+  round, base..head and merge commits, summary or verdict.
 - **Timeline:** every event, newest first, with times.
 - **Open items:** in-app checks left to the user, pre-existing failures,
   blockers.

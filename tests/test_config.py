@@ -47,6 +47,7 @@ class ConfigReadTest(unittest.TestCase):
                     "checks": [{"name": "test", "command": "npx vitest run"}],
                     "setup": "npm run rebuild:node",
                     "handoff": {"context_threshold": 0.65},
+                    "review": {"gate": "none", "factoryfloor_url": "http://127.0.0.1:7420"},
                 },
             },
         )
@@ -61,6 +62,7 @@ class ConfigReadTest(unittest.TestCase):
                 "checks": [],
                 "setup": None,
                 "handoff": {"context_threshold": 0.65},
+                "review": {"gate": "none", "factoryfloor_url": "http://127.0.0.1:7420"},
             },
         )
 

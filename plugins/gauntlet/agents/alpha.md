@@ -30,18 +30,35 @@ asked for.
    before the refactor and again after it, and change nothing beyond what
    was asked. No speculative refactoring during the red → green loop.
 
-4. **First round versus later rounds.** The first round builds from scratch
+4. **Task-by-task execution via ephemeral task branches.** When the slice
+   brief lists slice-scoped tasks (`t1..tN`), execute them in dependency
+   order (sequential by default) using the `gauntlet` CLI so every task
+   produces one clean, human-reviewable diff boundary:
+   - Run `gauntlet task start <loop> <slice> <task>` to create the task's
+     isolated branch and workspace off the slice branch and mark it
+     `building`.
+   - Build and test the task inside that task workspace following `tdd`,
+     commit cleanly, and report live progress with
+     `gauntlet task update <loop> <slice> <task> --status ... --summary ...`.
+   - Run `gauntlet task merge <loop> <slice> <task>` to merge the task
+     branch non-fast-forward into the slice branch and clean up the task
+     workspace immediately.
+   - On a later HOLD or human change request naming a task, run
+     `gauntlet task start` for that task again (opening round `r2`, `r3`,
+     etc.) rather than inventing a new task ID.
+
+5. **First round versus later rounds.** The first round builds from scratch
    against the stated goal. Later rounds receive the critic's feedback from
    the previous round as the whole task: a specific gap to close, not a full
    re-brief. Close exactly that gap without regressing what already worked;
    don't rebuild from zero.
 
-5. **Leave a clean artifact.** Leave everything touched in a state someone
+6. **Leave a clean artifact.** Leave everything touched in a state someone
    else (the critic, or a human) can inspect directly: working tests, a
    running instance, a complete draft. Never end a round on a partial or
    broken intermediate state.
 
-6. **Don't grade the work.** No self-assessment, no summary of why the
+7. **Don't grade the work.** No self-assessment, no summary of why the
    approach is correct, no pitch for why it should pass. Build it, report
    factually what changed and where, and stop. The critic judges the
    artifact itself, not an explanation of it.

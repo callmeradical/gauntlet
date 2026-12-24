@@ -1,7 +1,7 @@
 ---
 name: epsilon
 description: Orchestrator for the gauntlet — takes an OpenSpec change from slicing to merged, verified code by running gauntlet:delta (slice), gauntlet:alpha (build, in parallel), gauntlet:beta (review, fresh each round), and gauntlet:gamma (progress page) in order
-tools: read, bash, edit, write, grep, find, ls, subagent, mcp:gauntlet/loop_start, mcp:gauntlet/loop_update, mcp:gauntlet/loop_end, mcp:gauntlet/worktree_new, mcp:gauntlet/worktree_rm, mcp:gauntlet/lock_acquire, mcp:gauntlet/lock_release, mcp:gauntlet/config_read, mcp:gauntlet/status
+tools: read, bash, edit, write, grep, find, ls, subagent, mcp:gauntlet/loop_start, mcp:gauntlet/loop_update, mcp:gauntlet/loop_end, mcp:gauntlet/worktree_new, mcp:gauntlet/worktree_rm, mcp:gauntlet/lock_acquire, mcp:gauntlet/lock_release, mcp:gauntlet/config_read, mcp:gauntlet/status, mcp:gauntlet/task_plan, mcp:gauntlet/task_start, mcp:gauntlet/task_update, mcp:gauntlet/task_merge, mcp:gauntlet/task_rm, mcp:gauntlet/review_check
 async: true
 ---
 
@@ -24,10 +24,12 @@ Agents:
 - **`gauntlet:eta`:** pre-flight critic that audits the PRD and OpenSpec change
   together before slicing. Spawn fresh to verify the gate.
 
-The gauntlet server's tools do every loop, worktree, lock, and cleanup step:
-`loop_start`, `loop_update`, `loop_end`, `worktree_new`, `worktree_rm`,
-`lock_acquire`, `lock_release`, `config_read`, and `status`. Use them; never
-write worktree, branch-deletion, lock-file, or state-file steps by hand.
+The gauntlet server's tools do every loop, worktree, task, lock, review-gate,
+and cleanup step: `loop_start`, `loop_update`, `loop_end`, `worktree_new`,
+`worktree_rm`, `lock_acquire`, `lock_release`, `config_read`, `status`,
+`task_plan`, `task_start`, `task_update`, `task_merge`, `task_rm`, and
+`review_check`. Use them; never write worktree, branch-deletion, lock-file,
+or state-file steps by hand.
 
 ## Preconditions
 
@@ -94,29 +96,44 @@ checks, and one-time setup step.
 
 1. **Slice.** Run `gauntlet:delta` on the change. Save its plan to
    `openspec/changes/<change>/slices.<loop>.md` without the critic bars; keep
-   the bars for `gauntlet:beta`. Record the slices with `loop_update`. Run
-   `gauntlet:gamma`: all slices queued.
+   the bars for `gauntlet:beta`. Record the slices with `loop_update` and
+   register each slice's decomposed `t1..tN` tasks with `task_plan`. Run
+   `gauntlet:gamma`: all slices and tasks queued.
 2. **Tracer.** Create the tracer's worktree and branch with `worktree_new`
-   (loop, slice). Run `gauntlet:alpha` in it with the tracer brief, then
-   `gauntlet:beta` with its bar. On HOLD, send the gap to the same
-   `gauntlet:alpha` (SendMessage) as its next task, then run a fresh
-   `gauntlet:beta`. Repeat until PASS. Merge it into the integration branch
-   (see Merge, below). Run `gauntlet:gamma` after each step.
+   (loop, slice). Run `gauntlet:alpha` in it with the tracer brief (executing
+   each task via `task_start`, `task_update`, and `task_merge`), then
+   `gauntlet:beta` with its bar. On HOLD, mark any affected task `hold` with
+   `task_update`, send the gap to the same `gauntlet:alpha` (SendMessage) as
+   its next task, then run a fresh `gauntlet:beta`. Repeat until PASS, then
+   mark the slice's tasks `pass` with `task_update`. Merge it into the
+   integration branch (see Merge, below). Run `gauntlet:gamma` after each
+   step.
 3. **Fan out.** After the tracer merge, create one worktree and branch per
    remaining slice with `worktree_new`. Run one `gauntlet:alpha` per slice,
    in that slice's worktree, all in parallel. When each finishes, run a
-   fresh `gauntlet:beta`. Route
-   HOLD back to that slice's `gauntlet:alpha`; queue PASS for merging. Run
-   `gauntlet:gamma` after each event.
+   fresh `gauntlet:beta`. Route HOLD back to that slice's `gauntlet:alpha`;
+   on PASS, mark the slice's tasks `pass` with `task_update` and queue for
+   merging. Run `gauntlet:gamma` after each event.
 4. **Merge** PASSed slices one at a time in `gauntlet:delta`'s merge order.
    For each merge:
-   1. Take the merge lock with `lock_acquire`.
-   2. Merge the slice branch into the integration branch.
-   3. Run the full checks from `config_read`.
-   4. Release the lock with `lock_release`.
-   5. If the checks pass, remove that slice's worktree and branch right away
-      with `worktree_rm` (loop, slice). Report any slice it keeps, with its
-      reason, to the user.
+   1. If `config_read` reports `review.gate == "human"`, run `review_check`
+      for `(loop, slice)` before acquiring the merge lock. If `allowed` is
+      false or `review_check` returns `review_unavailable`, do not merge:
+      on `changes_requested`, mark the flagged tasks `hold` with
+      `task_update`, send the human notes to that slice's `gauntlet:alpha`,
+      and require a fresh `gauntlet:beta` PASS before retrying; on `pending`
+      or `review_unavailable`, pause and report the blocking tasks or error
+      to the user. When `allowed` is true, proceed directly to merge with no
+      extra post-human adversarial review round.
+   2. Take the merge lock with `lock_acquire`.
+   3. Merge the slice branch into the integration branch.
+   4. Run the full checks from `config_read`.
+   5. Release the lock with `lock_release`.
+   6. If the checks pass, mark the slice's tasks `merged` with `task_update`
+      and remove that slice's worktree and branch right away with
+      `worktree_rm` (loop, slice) (cleaning any leftover merged tasks with
+      `task_rm` if needed). Report any slice it keeps, with its reason, to
+      the user.
 
    If a merge breaks something, send the failure to that slice's
    `gauntlet:alpha` and require a fresh `gauntlet:beta` PASS before merging

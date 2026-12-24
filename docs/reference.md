@@ -26,13 +26,15 @@ Back to the [README](../README.md).
 | `tdd` | Test-driven development. Bundled from `mattpocock/skills` (see [Credits](../README.md#credits)). |
 | `codebase-design` | Deep-module vocabulary for zeta. Bundled from `mattpocock/skills`. |
 
-**The `gauntlet` server and CLI.** `plugins/gauntlet/server/gauntlet.py` is one Python file that uses only the standard library and git. Run with no arguments, it is the MCP stdio server, declared in `mcp.json` (Agent Plugins) and `.mcp.json` (Claude Code). Run with arguments, it is a terminal command that prints the same JSON the tools return. It has nine tools:
+**The `gauntlet` server and CLI.** `plugins/gauntlet/server/gauntlet.py` is one Python file that uses only the standard library and git. Run with no arguments, it is the MCP stdio server, declared in `mcp.json` (Agent Plugins) and `.mcp.json` (Claude Code). Run with arguments, it is a terminal command that prints the same JSON the tools return. It has fifteen tools:
 
 | Tool | Terminal command |
 |---|---|
 | `loop_start`, `loop_update`, `loop_end` | `gauntlet loop start <loop> --repo <path> --change <change>`, `gauntlet loop update <loop> ...`, `gauntlet loop end <loop> done\|stopped\|failed` |
 | `worktree_new`, `worktree_rm` | `gauntlet worktree new <loop> <slice>`, `gauntlet worktree rm <loop> [<slice>]` |
 | `lock_acquire`, `lock_release` | `gauntlet lock acquire <loop>`, `gauntlet lock release <loop>` |
+| `task_plan`, `task_start`, `task_update`, `task_merge`, `task_rm` | `gauntlet task plan\|start\|update\|merge\|rm <loop> <slice> ...` |
+| `review_check` | `gauntlet review check <loop> <slice>` |
 | `config_read` | `gauntlet config <repo>` |
 | `status` | `gauntlet status` |
 

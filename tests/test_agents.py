@@ -25,6 +25,12 @@ SERVER_TOOLS = (
     "lock_release",
     "config_read",
     "status",
+    "task_plan",
+    "task_start",
+    "task_update",
+    "task_merge",
+    "task_rm",
+    "review_check",
 )
 MCP_PREFIX = "mcp__plugin_gauntlet_gauntlet__"
 
@@ -272,6 +278,32 @@ class EpsilonTest(unittest.TestCase):
 class GammaTest(unittest.TestCase):
     def test_gamma_reads_the_template_from_the_installed_plugin(self):
         self.assertIn(TEMPLATE, body("gamma"))
+
+    def test_gamma_documents_cube_grid_and_legacy_fallback(self):
+        text_body = body("gamma").lower()
+        self.assertIn("work grid", text_body)
+        self.assertIn("t1..tn", text_body)
+        self.assertIn("fall back", text_body)
+
+
+class DeltaAndTaskWorkflowTest(unittest.TestCase):
+    def test_delta_requires_slice_scoped_tasks_with_dependencies(self):
+        text_body = body("delta")
+        self.assertIn("t1..tN", text_body)
+        self.assertIn("depends_on", text_body)
+        self.assertIn("verification", text_body)
+
+    def test_alpha_uses_task_cli_workflow(self):
+        text_body = body("alpha")
+        self.assertIn("gauntlet task start", text_body)
+        self.assertIn("gauntlet task update", text_body)
+        self.assertIn("gauntlet task merge", text_body)
+
+    def test_epsilon_checks_review_gate_without_post_human_adversarial_pass(self):
+        text_body = " ".join(body("epsilon").split())
+        self.assertIn("`review_check`", text_body)
+        self.assertIn('review.gate == "human"', text_body)
+        self.assertIn("no extra post-human adversarial review", text_body)
 
 
 if __name__ == "__main__":

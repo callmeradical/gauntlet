@@ -13,6 +13,7 @@
 <style>
   :root {
     --bg: #ffffff; --surface: #f6f7f9; --border: #e3e6ea; --text: #1d2228; --muted: #66707b;
+    --building: #0369a1; --building-bg: #e0f2fe; --review: #6d28d9; --review-bg: #ede9fe;
     --hold: #b45309; --hold-bg: #fef3c7; --pass: #15803d; --pass-bg: #dcfce7;
     --merged: #1d4ed8; --merged-bg: #dbeafe; --stopped: #b91c1c; --stopped-bg: #fee2e2;
     --neutral-bg: #eef0f3;
@@ -20,6 +21,7 @@
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #14171b; --surface: #1b1f24; --border: #2b3138; --text: #e6e9ed; --muted: #98a2ad;
+      --building: #38bdf8; --building-bg: #0c2a3e; --review: #c4b5fd; --review-bg: #261844;
       --hold: #fbbf24; --hold-bg: #3a2a0b; --pass: #4ade80; --pass-bg: #0f2e1a;
       --merged: #93c5fd; --merged-bg: #132544; --stopped: #fca5a5; --stopped-bg: #3b1414;
       --neutral-bg: #242a31;
@@ -38,12 +40,55 @@
              border-radius: 6px; padding: 12px 16px; }
   .summary div { min-width: 140px; }
   .summary .label { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+  .work-grid { display: flex; flex-direction: column; gap: 10px; }
+  .slice-band { display: grid; grid-template-columns: 180px 1fr; gap: 12px; align-items: center;
+                background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px 14px; }
+  .slice-band-label { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cube-grid { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .cube { position: relative; display: inline-flex; align-items: center; justify-content: center;
+          min-width: 28px; height: 28px; padding: 0 5px; border-radius: 5px;
+          border: 1px solid var(--border); background: var(--neutral-bg); color: var(--muted);
+          font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace; text-decoration: none;
+          font-variant-numeric: tabular-nums; }
+  .cube:hover, .cube:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+  .cube.slice-cube { min-width: 88px; padding: 0 10px; }
+  .cube.queued { background: var(--neutral-bg); color: var(--muted); border-color: var(--border); }
+  .cube.building { background: var(--building-bg); color: var(--building); border-color: var(--building); }
+  .cube.review { background: var(--review-bg); color: var(--review); border-color: var(--review); }
+  .cube.hold { background: var(--hold-bg); color: var(--hold); border-color: var(--hold); }
+  .cube.pass { background: var(--pass-bg); color: var(--pass); border-color: var(--pass); }
+  .cube.merged { background: var(--merged-bg); color: var(--merged); border-color: var(--merged); }
+  .cube.stopped { background: var(--stopped-bg); color: var(--stopped); border-color: var(--stopped); }
+  .cube.building::after, .cube.review::after {
+    content: ""; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px;
+    border-radius: 50%; background: currentColor; animation: pulse-ring 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse-ring {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(1.35); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cube.building::after, .cube.review::after { animation: none; }
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; font-size: 11px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; border: 1px solid var(--border); }
+  .legend i.queued { background: var(--neutral-bg); }
+  .legend i.building { background: var(--building-bg); border-color: var(--building); }
+  .legend i.review { background: var(--review-bg); border-color: var(--review); }
+  .legend i.hold { background: var(--hold-bg); border-color: var(--hold); }
+  .legend i.pass { background: var(--pass-bg); border-color: var(--pass); }
+  .legend i.merged { background: var(--merged-bg); border-color: var(--merged); }
+  .legend i.stopped { background: var(--stopped-bg); border-color: var(--stopped); }
   table { width: 100%; border-collapse: collapse; }
   th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--border); }
   th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+  tr:target td { background: var(--surface); }
   td.verdict { max-width: 380px; }
   .status { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600;
             background: var(--neutral-bg); color: var(--muted); white-space: nowrap; }
+  .status.building { background: var(--building-bg); color: var(--building); }
+  .status.review { background: var(--review-bg); color: var(--review); }
   .status.hold { background: var(--hold-bg); color: var(--hold); }
   .status.pass { background: var(--pass-bg); color: var(--pass); }
   .status.merged { background: var(--merged-bg); color: var(--merged); }
@@ -55,6 +100,9 @@
   ul.open { margin: 0; padding-left: 18px; }
   ul.open li { margin: 4px 0; }
   footer { margin-top: 40px; color: var(--muted); font-size: 12px; }
+  @media (max-width: 640px) {
+    .slice-band { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
@@ -74,6 +122,32 @@
   <div><span class="label">Next step</span>{{NEXT_STEP}}</div>
 </section>
 
+<h2>Work Grid</h2>
+<section class="work-grid" aria-label="Work Grid">
+  <!-- repeat: one band per slice, tracer first -->
+  <div class="slice-band">
+    <div class="slice-band-label">{{SLICE_NAME}}</div>
+    <div class="cube-grid">
+      <!-- repeat: one cube per task (t1..tN); if the slice has no tasks, render the legacy slice-cube link below -->
+      <a class="cube {{TASK_STATUS_CLASS}}" href="#{{SLICE_SLUG}}-{{TASK_ID}}" title="{{SLICE_NAME}}/{{TASK_ID}} · {{TASK_STATUS_LABEL}} · {{TASK_TITLE}}">{{TASK_ID}}</a>
+      <!-- /repeat -->
+      <!-- legacy fallback when slice has no decomposed tasks:
+      <a class="cube slice-cube {{STATUS_CLASS}}" href="#{{SLICE_SLUG}}" title="{{SLICE_NAME}} · {{STATUS_LABEL}}">{{SLICE_NAME}}</a>
+      -->
+    </div>
+  </div>
+  <!-- /repeat -->
+  <div class="legend" aria-label="Status legend">
+    <span><i class="queued"></i>queued</span>
+    <span><i class="building"></i>building</span>
+    <span><i class="review"></i>review</span>
+    <span><i class="hold"></i>hold</span>
+    <span><i class="pass"></i>pass</span>
+    <span><i class="merged"></i>merged</span>
+    <span><i class="stopped"></i>stopped</span>
+  </div>
+</section>
+
 <h2>Slices</h2>
 <table>
   <thead>
@@ -81,7 +155,7 @@
   </thead>
   <tbody>
     <!-- repeat: one row per slice, tracer first -->
-    <tr>
+    <tr id="{{SLICE_SLUG}}">
       <td><strong>{{SLICE_NAME}}</strong><br><span class="meta"><code>{{SLICE_BRANCH}}</code></span></td>
       <td><span class="status {{STATUS_CLASS}}">{{STATUS_LABEL}}</span></td>
       <td>{{ROUND}}</td>
@@ -89,6 +163,25 @@
       <td><code>{{COMMIT}}</code></td>
       <td>{{SLICE_TESTS}}</td>
       <td class="verdict">{{VERDICT}}<!-- for HOLD: <span class="gap">{{HOLD_GAP_VERBATIM}}</span> --></td>
+    </tr>
+    <!-- /repeat -->
+  </tbody>
+</table>
+
+<!-- optional: omit the Tasks section when no slice has decomposed tasks -->
+<h2>Tasks</h2>
+<table>
+  <thead>
+    <tr><th>Task</th><th>Status</th><th>Round</th><th>Commits</th><th>Summary / Verdict</th></tr>
+  </thead>
+  <tbody>
+    <!-- repeat: one row per task across slices, tracer first, t1..tN in order -->
+    <tr id="{{SLICE_SLUG}}-{{TASK_ID}}">
+      <td><strong><code>{{SLICE_NAME}}/{{TASK_ID}}</code></strong><br><span class="meta">{{TASK_TITLE}}</span></td>
+      <td><span class="status {{TASK_STATUS_CLASS}}">{{TASK_STATUS_LABEL}}</span></td>
+      <td>{{TASK_ROUND}}</td>
+      <td><code>{{TASK_BASE}}..{{TASK_HEAD}}</code><br><span class="meta">merge <code>{{TASK_MERGE}}</code></span></td>
+      <td class="verdict">{{TASK_SUMMARY}}</td>
     </tr>
     <!-- /repeat -->
   </tbody>
