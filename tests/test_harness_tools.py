@@ -16,8 +16,18 @@ import helpers
 
 AGENTS_DIR = os.path.join(helpers.PLUGIN, "agents")
 PI_AGENTS_DIR = os.path.join(helpers.PLUGIN, "pi-agents")
+AGY_PLUGIN_DIR = os.path.join(helpers.REPO_ROOT, "agy-plugins", "gauntlet")
+AGY_AGENTS_DIR = os.path.join(AGY_PLUGIN_DIR, "agents")
 BUILD = os.path.join(helpers.REPO_ROOT, "scripts", "build_pi_agents.py")
+BUILD_AGY = os.path.join(helpers.REPO_ROOT, "scripts", "build_agy_plugin.py")
 ROLES = ("alpha", "beta", "gamma", "delta", "epsilon", "eta", "zeta")
+
+# Antigravity (agy) built-in tool registry names.
+AGY_BUILTINS = {
+    "read_file", "write_file", "edit_file", "run_command", "search_web",
+    "invoke_subagent", "manage_subagents", "send_message",
+}
+AGY_WRITE_TOOLS = {"write_file", "edit_file", "invoke_subagent"}
 
 # pi-subagents: pi built-ins, the nested `subagent` tool, and direct MCP selections of the gauntlet server.
 PI_BUILTINS = {"read", "bash", "edit", "write", "grep", "find", "ls", "subagent"}
@@ -171,6 +181,36 @@ class GeneratedFilesTest(unittest.TestCase):
             result = subprocess.run([sys.executable, BUILD, "--src", src, "--out", out, "--check"], capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("x.md", result.stdout + result.stderr)
+
+
+class AgyPluginTest(unittest.TestCase):
+    def agy_tools(self, name):
+        meta = helpers.read_frontmatter(os.path.join(AGY_AGENTS_DIR, name + ".md"))
+        return None if "tools" not in meta else split(meta["tools"])
+
+    def test_agy_plugin_is_up_to_date_with_the_sources(self):
+        result = subprocess.run([sys.executable, BUILD_AGY, "--check"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_agy_lists_hold_only_agy_tool_names(self):
+        for name in ROLES:
+            tools = self.agy_tools(name)
+            if tools is None:
+                continue
+            with self.subTest(agent=name):
+                self.assertEqual([t for t in tools if t not in AGY_BUILTINS], [])
+
+    def test_read_only_roles_have_no_write_or_subagent_tools_on_agy(self):
+        for name in ("beta", "eta", "zeta"):
+            with self.subTest(agent=name):
+                tools = set(self.agy_tools(name) or [])
+                self.assertEqual(tools & AGY_WRITE_TOOLS, set())
+
+    def test_agy_variants_strip_source_prefix_keys(self):
+        for name in ROLES:
+            meta = helpers.read_frontmatter(os.path.join(AGY_AGENTS_DIR, name + ".md"))
+            with self.subTest(agent=name):
+                self.assertEqual([k for k in meta if k.startswith(("pi-", "agy-"))], [])
 
 
 if __name__ == "__main__":

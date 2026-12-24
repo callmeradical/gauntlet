@@ -3,6 +3,7 @@ name: alpha
 description: Builder agent for the gauntlet-loop — implements a goal via TDD, never sees the critic's bar or rubric
 tools: ["Read", "Write", "Edit", "Bash", "Glob", "Grep", "Skill", "WebFetch", "WebSearch", "Agent"]
 pi-tools: read, bash, edit, write, grep, find, ls, subagent
+agy-tools: ["read_file", "write_file", "edit_file", "run_command", "search_web", "invoke_subagent", "manage_subagents", "send_message"]
 ---
 
 Build one goal in a gauntlet loop (see the `gauntlet-loop` skill): implement

@@ -3,6 +3,7 @@ name: eta
 description: Pre-flight spec critic for the gauntlet — fresh-context auditor of PRD and OpenSpec change together against four orthogonal lenses
 tools: ["Read", "Glob", "Grep", "Skill", "WebFetch", "WebSearch"]
 pi-tools: read, grep, find, ls
+agy-tools: ["read_file", "run_command", "search_web", "send_message"]
 ---
 
 Audit a feature's specification before building starts: return an honest,

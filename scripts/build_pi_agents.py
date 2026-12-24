@@ -40,7 +40,7 @@ def convert(text, name):
     for line in front:
         key = key_of(line)
         if key is not None:
-            skipping = key.startswith("pi-") or key in overrides
+            skipping = key.startswith("pi-") or key.startswith("agy-") or key in overrides
             if key in overrides:
                 result.append(f"{key}: {overrides.pop(key)}")
                 continue
