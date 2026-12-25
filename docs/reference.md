@@ -26,7 +26,7 @@ Back to the [README](../README.md).
 | `tdd` | Test-driven development. Bundled from `mattpocock/skills` (see [Credits](../README.md#credits)). |
 | `codebase-design` | Deep-module vocabulary for zeta. Bundled from `mattpocock/skills`. |
 
-**The `gauntlet` server and CLI.** `plugins/gauntlet/server/gauntlet.py` is one Python file that uses only the standard library and git. Run with no arguments, it is the MCP stdio server, declared in `mcp.json` (Agent Plugins) and `.mcp.json` (Claude Code). Run with arguments, it is a terminal command that prints the same JSON the tools return. It has fifteen tools:
+**The `gauntlet` server and CLI.** `plugins/gauntlet/server/gauntlet.py` is one Python file that uses only the standard library and git. Run with no arguments, it is the MCP stdio server, declared in `mcp.json` (Agent Plugins) and `.mcp.json` (Claude Code). Run with arguments, it is a terminal command that prints the same JSON the tools return. It has sixteen tools:
 
 | Tool | Terminal command |
 |---|---|
@@ -35,6 +35,7 @@ Back to the [README](../README.md).
 | `lock_acquire`, `lock_release` | `gauntlet lock acquire <loop>`, `gauntlet lock release <loop>` |
 | `task_plan`, `task_start`, `task_update`, `task_merge`, `task_rm` | `gauntlet task plan\|start\|update\|merge\|rm <loop> <slice> ...` |
 | `review_check` | `gauntlet review check <loop> <slice>` |
+| `gate_record` | `gauntlet gate record <repo> <change> PASS\|HOLD [--prd <path>] [--gap <text>]` |
 | `config_read` | `gauntlet config <repo>` |
 | `status` | `gauntlet status` |
 

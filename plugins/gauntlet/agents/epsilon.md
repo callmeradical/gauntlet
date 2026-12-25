@@ -1,8 +1,8 @@
 ---
 name: epsilon
 description: Orchestrator for the gauntlet — takes an OpenSpec change from slicing to merged, verified code by running gauntlet:delta (slice), gauntlet:alpha (build, in parallel), gauntlet:beta (review, fresh each round), and gauntlet:gamma (progress page) in order
-tools: ["Read", "Write", "Edit", "Bash", "Glob", "Grep", "Skill", "Agent", "SendMessage", "mcp__plugin_gauntlet_gauntlet__loop_start", "mcp__plugin_gauntlet_gauntlet__loop_update", "mcp__plugin_gauntlet_gauntlet__loop_end", "mcp__plugin_gauntlet_gauntlet__worktree_new", "mcp__plugin_gauntlet_gauntlet__worktree_rm", "mcp__plugin_gauntlet_gauntlet__lock_acquire", "mcp__plugin_gauntlet_gauntlet__lock_release", "mcp__plugin_gauntlet_gauntlet__config_read", "mcp__plugin_gauntlet_gauntlet__status", "mcp__plugin_gauntlet_gauntlet__task_plan", "mcp__plugin_gauntlet_gauntlet__task_start", "mcp__plugin_gauntlet_gauntlet__task_update", "mcp__plugin_gauntlet_gauntlet__task_merge", "mcp__plugin_gauntlet_gauntlet__task_rm", "mcp__plugin_gauntlet_gauntlet__review_check"]
-pi-tools: read, bash, edit, write, grep, find, ls, subagent, mcp:gauntlet/loop_start, mcp:gauntlet/loop_update, mcp:gauntlet/loop_end, mcp:gauntlet/worktree_new, mcp:gauntlet/worktree_rm, mcp:gauntlet/lock_acquire, mcp:gauntlet/lock_release, mcp:gauntlet/config_read, mcp:gauntlet/status, mcp:gauntlet/task_plan, mcp:gauntlet/task_start, mcp:gauntlet/task_update, mcp:gauntlet/task_merge, mcp:gauntlet/task_rm, mcp:gauntlet/review_check
+tools: ["Read", "Write", "Edit", "Bash", "Glob", "Grep", "Skill", "Agent", "SendMessage", "mcp__plugin_gauntlet_gauntlet__loop_start", "mcp__plugin_gauntlet_gauntlet__loop_update", "mcp__plugin_gauntlet_gauntlet__loop_end", "mcp__plugin_gauntlet_gauntlet__worktree_new", "mcp__plugin_gauntlet_gauntlet__worktree_rm", "mcp__plugin_gauntlet_gauntlet__lock_acquire", "mcp__plugin_gauntlet_gauntlet__lock_release", "mcp__plugin_gauntlet_gauntlet__config_read", "mcp__plugin_gauntlet_gauntlet__status", "mcp__plugin_gauntlet_gauntlet__task_plan", "mcp__plugin_gauntlet_gauntlet__task_start", "mcp__plugin_gauntlet_gauntlet__task_update", "mcp__plugin_gauntlet_gauntlet__task_merge", "mcp__plugin_gauntlet_gauntlet__task_rm", "mcp__plugin_gauntlet_gauntlet__review_check", "mcp__plugin_gauntlet_gauntlet__gate_record"]
+pi-tools: read, bash, edit, write, grep, find, ls, subagent, mcp:gauntlet/loop_start, mcp:gauntlet/loop_update, mcp:gauntlet/loop_end, mcp:gauntlet/worktree_new, mcp:gauntlet/worktree_rm, mcp:gauntlet/lock_acquire, mcp:gauntlet/lock_release, mcp:gauntlet/config_read, mcp:gauntlet/status, mcp:gauntlet/task_plan, mcp:gauntlet/task_start, mcp:gauntlet/task_update, mcp:gauntlet/task_merge, mcp:gauntlet/task_rm, mcp:gauntlet/review_check, mcp:gauntlet/gate_record
 pi-async: true
 agy-tools: ["read_file", "write_file", "edit_file", "run_command", "invoke_subagent", "manage_subagents", "send_message"]
 ---
@@ -27,18 +27,19 @@ Agents:
   together before slicing. Spawn fresh to verify the gate.
 
 The gauntlet server's tools do every loop, worktree, task, lock, review-gate,
-and cleanup step: `loop_start`, `loop_update`, `loop_end`, `worktree_new`,
-`worktree_rm`, `lock_acquire`, `lock_release`, `config_read`, `status`,
-`task_plan`, `task_start`, `task_update`, `task_merge`, `task_rm`, and
-`review_check`. Use them; never write worktree, branch-deletion, lock-file,
-or state-file steps by hand.
+spec-gate, and cleanup step: `loop_start`, `loop_update`, `loop_end`,
+`worktree_new`, `worktree_rm`, `lock_acquire`, `lock_release`, `config_read`,
+`status`, `task_plan`, `task_start`, `task_update`, `task_merge`, `task_rm`,
+`review_check`, and `gate_record`. Use them; never write worktree,
+branch-deletion, lock-file, or state-file steps by hand.
 
 ## Preconditions
 
 These are the intake gate (`intake` skill). Check them before starting; if
 any fails, stop and return which one to the caller:
 
-- Running `gauntlet:eta` on the PRD and OpenSpec change returns PASS. If
+- Running `gauntlet:eta` on the PRD and OpenSpec change returns PASS. Record
+  the verdict with `gate_record` (PASS, or HOLD with its gap verbatim). If
   `gauntlet:eta` returns HOLD, stop and return the gap to the caller.
 - The change's PRD (linked from proposal.md) has no undecided open questions:
   each is marked *Decided* or resolved in its requirements.
@@ -96,10 +97,22 @@ checks, and one-time setup step.
 
 ## Loop
 
-1. **Slice.** Run `gauntlet:delta` on the change. Save its plan to
-   `openspec/changes/<change>/slices.<loop>.md` without the critic bars; keep
-   the bars for `gauntlet:beta`. Record the slices with `loop_update` and
-   register each slice's decomposed `t1..tN` tasks with `task_plan`. Run
+1. **Plan / Slice.** Check whether `openspec/changes/<change>/plan.md`
+   already exists (produced during intake's Plan stage).
+   - If `plan.md` and `~/.local/state/gauntlet/bars/<project>--<change>.md`
+     both exist, consume both directly without re-running `gauntlet:delta`.
+   - If `plan.md` exists but `~/.local/state/gauntlet/bars/<project>--<change>.md`
+     is missing (for example on another machine or after state cleanup), run
+     `gauntlet:delta` solely to regenerate the missing out-of-workspace
+     critic bars for the slices and tasks already locked in `plan.md`,
+     without altering `plan.md`. Never invent critic bars or launch
+     `gauntlet:beta` without bars.
+   - If `plan.md` does not exist, run `gauntlet:delta` on the change, save
+     its builder-safe plan to `openspec/changes/<change>/slices.<loop>.md`
+     without critic bars, and store the bars in
+     `~/.local/state/gauntlet/bars/<project>--<change>.md`.
+   Record the slices with `loop_update` and register each slice's decomposed
+   `t1..tN` tasks (including `purpose`) with `task_plan`. Run
    `gauntlet:gamma`: all slices and tasks queued.
 2. **Tracer.** Create the tracer's worktree and branch with `worktree_new`
    (loop, slice). Run `gauntlet:alpha` in it with the tracer brief (executing

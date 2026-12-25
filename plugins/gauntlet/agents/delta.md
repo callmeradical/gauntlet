@@ -47,9 +47,12 @@ For the tracer and each slice:
 - **Spec coverage:** requirement names, scenarios, tasks.md ids.
 - **Files:** created and edited, with what changes in each.
 - **Depends on:** tracer, or nothing.
-- **Tasks (`t1..tN`, slice-scoped):** ordered list where each task specifies:
+- **Tasks (`t1..tN`, slice-scoped):** ordered list where each task is
+  described by the concrete **purpose or functionality it delivers** (never
+  vague labels like "Task 1" or "Update helpers") and specifies:
   - `id` (`t1`, `t2`, ..., `tN`, matching `^t[1-9][0-9]*$`)
-  - `title` (concise human-readable label)
+  - `title` (short capability-focused heading)
+  - `purpose` (one clear sentence stating the functionality this task delivers)
   - `outcome` (one focused, reviewable behavior or unit)
   - `files` / seams touched
   - `verification` (the exact test or check proving the task)
@@ -59,7 +62,10 @@ For the tracer and each slice:
   ordered `t1..tN` tasks and the **seams under test**: the slice's spec
   scenarios and the design interfaces its tests sit at. These come from the
   OpenSpec change; the builder does not confirm them with anyone.
-- **Critic bar** (for `gauntlet:beta` only, never shown to `gauntlet:alpha`):
+- **Critic bar** (for `gauntlet:beta` only, never shown to `gauntlet:alpha`
+  and never placed inside `openspec/changes/<change>/plan.md` — stored
+  separately outside the workspace in
+  `~/.local/state/gauntlet/bars/<project>--<change>.md`):
   requirements and scenarios to check, existing patterns to match, and the
   verification (tests, commands, in-app checks) that must hold. Every bar
   includes **scenario coverage**: each scenario in the slice has a test at
@@ -68,6 +74,8 @@ For the tracer and each slice:
 
 Then:
 
+- **Machine-readable plan summary:** include one fenced JSON block tagged
+  ` ```json gauntlet-plan ` containing `{"change": "<change>", "slices": [{"name": "<slice>", "depends_on": [...], "tasks": [{"id": "t1", "title": "...", "purpose": "...", "depends_on": [...]}]}]}` so orchestrators and visualization floors can load planned slices and purpose-driven tasks directly.
 - **Parallel plan:** which slices run together, file-overlap matrix, merge order.
 - **Integration step:** what remains after merging (docs, tasks.md, full run).
 - **Risks:** spec gaps or ambiguities a builder would otherwise guess at.

@@ -22,6 +22,7 @@ TOOLS = {
     "task_merge",
     "task_rm",
     "review_check",
+    "gate_record",
 }
 
 CONFIG = {"integration_branch": "main", "shared": ["node_modules"], "checks": [{"name": "test", "command": "true"}]}
@@ -176,7 +177,7 @@ class ProtocolTest(McpTestCase):
 
     def test_tools_list_gives_object_input_schemas(self):
         tools = self.client().request("tools/list")["result"]["tools"]
-        self.assertEqual(len(tools), 15)
+        self.assertEqual(len(tools), 16)
         for tool in tools:
             self.assertTrue(tool["description"], tool["name"])
             self.assertEqual(tool["inputSchema"]["type"], "object", tool["name"])

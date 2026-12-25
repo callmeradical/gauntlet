@@ -70,6 +70,49 @@ class TaskPlanAndUpdateTest(TaskTestCase):
         self.assertEqual(res2["tasks"]["t1"]["title"], "Add schema types")
         self.assertEqual(res2["tasks"]["t3"]["status"], "queued")
 
+    def test_task_plan_purpose_persistence_replan_validation_and_status_fallback(self):
+        res = self.server.task_plan(
+            loop="demo",
+            slice="auth",
+            tasks=[
+                {"id": "t1", "title": "Discover projects", "purpose": "Scan workspace roots for factory markers"},
+                {"id": "t2", "title": "Render cube strip"},
+            ],
+        )
+        self.assertEqual(res["tasks"]["t1"]["purpose"], "Scan workspace roots for factory markers")
+        self.assertEqual(res["tasks"]["t2"]["purpose"], "Render cube strip")
+
+        # Re-plan without purpose on t1 preserves explicit purpose; updating purpose overwrites it
+        res2 = self.server.task_plan(
+            loop="demo",
+            slice="auth",
+            tasks=[
+                {"id": "t1", "title": "Discover projects v2"},
+                {"id": "t2", "title": "Render cube strip", "purpose": "Display 11px project cubes on workflow rail"},
+            ],
+        )
+        self.assertEqual(res2["tasks"]["t1"]["purpose"], "Scan workspace roots for factory markers")
+        self.assertEqual(res2["tasks"]["t2"]["purpose"], "Display 11px project cubes on workflow rail")
+
+        # Blank or non-string purpose fails with invalid_task
+        for bad_purpose in ("   ", "", 42):
+            with self.subTest(bad_purpose=bad_purpose):
+                with self.assertRaises(self.server.GauntletError) as ctx:
+                    self.server.task_plan(
+                        loop="demo", slice="auth", tasks=[{"id": "t1", "title": "Ok", "purpose": bad_purpose}]
+                    )
+                self.assertEqual(ctx.exception.code, "invalid_task")
+
+        # Legacy task dict without purpose falls back to title in status()
+        state = self.server.load_loop("demo")
+        state["slices"]["auth"]["tasks"]["t2"].pop("purpose", None)
+        self.server.save_loop(state)
+
+        entry = [e for e in self.server.status()["loops"] if e["loop"] == "demo"][0]
+        by_id = {t["id"]: t for t in entry["tasks"]["slices"]["auth"]}
+        self.assertEqual(by_id["t1"]["purpose"], "Scan workspace roots for factory markers")
+        self.assertEqual(by_id["t2"]["purpose"], "Render cube strip")
+
     def test_plan_rejects_invalid_id_duplicate_unknown_dep_and_cycle(self):
         with self.assertRaises(self.server.GauntletError) as ctx:
             self.server.task_plan(loop="demo", slice="auth", tasks=[{"id": "task-1", "title": "Bad"}])

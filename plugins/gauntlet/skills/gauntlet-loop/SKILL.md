@@ -46,14 +46,18 @@ Never use general-purpose agents for building, reviewing, or slicing.
 Work enters the gauntlet only through the **intake** skill:
 
 ```
-PRD (what, why) → grilling (no open questions) → OpenSpec (how) → gate (eta) → gauntlet
+PRD (what, why) → grilling (no open questions) → OpenSpec (how) → gate (gauntlet:eta) → plan (gauntlet:delta) → approval → gauntlet
 ```
 
 Intake runs in the main session (grilling needs the user) and ends with a
-gate: `gauntlet:eta` passes the PRD and OpenSpec change together, no undecided
-PRD questions, a strictly valid change, no spec-changing open questions in
-design.md, a verification per task, PRD and change in agreement, and the user's
-go-ahead. epsilon re-checks the gate (including `gauntlet:eta`) before building.
+gate and plan: `gauntlet:eta` passes the PRD and OpenSpec change together
+(recorded via `gate_record`), `gauntlet:delta` writes the operator-approved
+execution plan (`openspec/changes/<change>/plan.md`, with critic bars in
+`~/.local/state/gauntlet/bars/`), no undecided PRD questions, a strictly
+valid change, no spec-changing open questions in design.md, a verification
+per task, PRD and change in agreement, and the user's go-ahead. epsilon
+re-checks the gate (including `gauntlet:eta` and `gate_record`) before
+building.
 
 Then choose the mode:
 
@@ -102,10 +106,13 @@ tasks, and the PRD), the integration branch and its worktree, the project name,
 the loop id, what to build now and what to hold back (e.g. a later migration
 phase), and the environment constraints below. epsilon then runs:
 
-1. **Slice:** register the loop with `loop_start`, then `gauntlet:delta` →
-   plan saved as `openspec/changes/<change>/slices.<loop>.md` without the
-   critic bars (epsilon keeps those for beta). Register each slice's
-   slice-scoped tasks (`t1..tN`) with `task_plan`.
+1. **Plan / Slice:** register the loop with `loop_start`. If
+   `openspec/changes/<change>/plan.md` and its out-of-workspace bars already
+   exist, consume them directly (regenerating missing bars via
+   `gauntlet:delta` without altering `plan.md` if bars are absent); otherwise
+   run `gauntlet:delta` and save the builder-safe plan as
+   `openspec/changes/<change>/slices.<loop>.md`. Register each slice's
+   purpose-driven `t1..tN` tasks with `task_plan`.
 2. **Tracer:** the thinnest end-to-end slice carrying the shared contracts
    (schema, types, signatures). `gauntlet:alpha` executes each task via
    `task_start`, `task_update`, and `task_merge` (ephemeral task branches

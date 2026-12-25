@@ -45,6 +45,7 @@ class GauntletError(Exception):
 SCHEMA = 1
 ID_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 ID_MAX = 24
+CHANGE_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 TASK_ID_PATTERN = re.compile(r"^t[1-9][0-9]*$")
 TASK_STATUSES = ("queued", "building", "review", "hold", "pass", "merged", "stopped")
 END_STATUSES = ("done", "stopped", "failed")
@@ -52,6 +53,7 @@ SLICE_FIELDS = ("worktree", "branch", "status", "round", "commit", "verdict")
 REVIEW_DEFAULTS = {"gate": "none", "factoryfloor_url": "http://127.0.0.1:7420"}
 REVIEW_GATES = ("none", "human")
 REVIEW_STATUSES = ("approved", "pending", "changes_requested")
+GATE_VERDICTS = ("PASS", "HOLD")
 
 _DIR_LOCK_DEPTH = 0
 
@@ -872,12 +874,19 @@ def _validate_task_list(tasks):
         title = item.get("title")
         if not isinstance(title, str) or not title.strip():
             raise GauntletError("invalid_task", "task %r requires a non-empty string title" % tid, task=tid)
+        raw_purpose = item.get("purpose")
+        if raw_purpose is not None:
+            if not isinstance(raw_purpose, str) or not raw_purpose.strip():
+                raise GauntletError("invalid_task", "task %r purpose must be a non-empty string when provided" % tid, task=tid)
+            purpose = raw_purpose.strip()
+        else:
+            purpose = None
         deps = item.get("depends_on", [])
         if deps is None:
             deps = []
         if not isinstance(deps, list) or not all(isinstance(d, str) for d in deps):
             raise GauntletError("invalid_task", "task %r depends_on must be an array of task ids" % tid, task=tid)
-        cleaned.append({"id": tid, "title": title.strip(), "depends_on": list(deps)})
+        cleaned.append({"id": tid, "title": title.strip(), "purpose": purpose, "depends_on": list(deps)})
 
     dep_map = {}
     for entry in cleaned:
@@ -924,6 +933,10 @@ def task_plan(loop, slice, tasks):
                 entry = dict(existing[tid])
                 entry["id"] = tid
                 entry["title"] = item["title"]
+                if item["purpose"] is not None:
+                    entry["purpose"] = item["purpose"]
+                elif not entry.get("purpose"):
+                    entry["purpose"] = item["title"]
                 entry["depends_on"] = item["depends_on"]
                 entry.setdefault("status", "queued")
                 entry.setdefault("round", 1)
@@ -933,6 +946,7 @@ def task_plan(loop, slice, tasks):
                 entry = {
                     "id": tid,
                     "title": item["title"],
+                    "purpose": item["purpose"] or item["title"],
                     "depends_on": item["depends_on"],
                     "status": "queued",
                     "round": 1,
@@ -1417,6 +1431,56 @@ def review_check(loop, slice):
     }
 
 
+def gate_record(repo, change, verdict, prd=None, gap=None):
+    """Durably record an eta pre-flight gate verdict under <state_dir>/gates/<project>--<change>.json."""
+    if not isinstance(change, str) or ".." in change or "/" in change or not CHANGE_ID_PATTERN.fullmatch(change):
+        raise GauntletError(
+            "invalid_id",
+            "change name %r must match ^[a-z0-9][a-z0-9._-]{0,63}$ without '/' or '..'" % (change,),
+            kind="change",
+        )
+    if verdict not in GATE_VERDICTS:
+        raise GauntletError(
+            "invalid_status",
+            "gate verdict %r must be one of %s" % (verdict, ", ".join(GATE_VERDICTS)),
+            verdict=verdict,
+            allowed=list(GATE_VERDICTS),
+        )
+    if verdict == "HOLD":
+        if not isinstance(gap, str) or not gap.strip():
+            raise GauntletError("invalid_gate", "a non-empty gap is required when recording a HOLD gate verdict")
+        gap_val = gap
+    else:
+        gap_val = None if not gap else gap
+
+    repo_root = os.path.realpath(main_worktree(repo))
+    project = os.path.basename(repo_root)
+    gates_dir = os.path.join(state_dir(), "gates")
+    path = os.path.join(gates_dir, "%s--%s.json" % (project, change))
+    record = {
+        "schema": SCHEMA,
+        "project": project,
+        "repo": repo_root,
+        "change": change,
+        "prd": prd,
+        "verdict": verdict,
+        "gap": gap_val,
+        "recorded_at": now_iso(),
+    }
+    text = json.dumps(record, indent=2) + "\n"
+    with _state_guard():
+        os.makedirs(gates_dir, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=gates_dir, prefix=".gate.", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(text)
+            os.replace(tmp, path)
+        except BaseException:
+            os.unlink(tmp)
+            raise
+    return dict(record, path=path)
+
+
 # ============================================================================
 # status
 # ============================================================================
@@ -1532,6 +1596,7 @@ def _task_summary(state):
                 {
                     "id": tinfo.get("id") or tid,
                     "title": tinfo.get("title") or tid,
+                    "purpose": tinfo.get("purpose") or tinfo.get("title") or tid,
                     "status": st,
                     "round": int(tinfo.get("round") or 1),
                     "merge_commit": tinfo.get("merge_commit"),
@@ -1734,6 +1799,20 @@ TOOLS = {
         "Check optional human review gate for a slice against Factory Floor; fails closed when review.gate is human.",
         _schema({"loop": LOOP_ARG, "slice": SLICE_ARG}, ["loop", "slice"]),
     ),
+    "gate_record": (
+        gate_record,
+        "Record a pre-flight eta spec critic verdict (PASS or HOLD with gap) durably under state_dir/gates/.",
+        _schema(
+            {
+                "repo": _string("Path to the project git repository."),
+                "change": _string("OpenSpec change name."),
+                "verdict": {"type": "string", "enum": list(GATE_VERDICTS), "description": "Gate verdict (PASS or HOLD)."},
+                "prd": _string("Optional PRD path."),
+                "gap": _string("Verbatim HOLD gap (required when verdict is HOLD)."),
+            },
+            ["repo", "change", "verdict"],
+        ),
+    ),
 }
 
 _JSON_TYPES = {"string": str, "integer": int, "object": dict, "array": list}
@@ -1929,6 +2008,14 @@ def build_parser():
     sub = leaf(review, "check", "review_check", "Check human review gate for a slice.")
     sub.add_argument("loop")
     sub.add_argument("slice")
+
+    gate = group("gate", "Record pre-flight spec critic gate verdicts.")
+    sub = leaf(gate, "record", "gate_record", "Record an eta PASS or HOLD verdict for a change.")
+    sub.add_argument("repo")
+    sub.add_argument("change")
+    sub.add_argument("verdict")
+    sub.add_argument("--prd")
+    sub.add_argument("--gap")
     return parser
 
 
@@ -1953,7 +2040,8 @@ def run_cli(argv):
                 raise GauntletError("invalid_task", "tasks JSON is invalid: %s" % exc)
         result = call_tool(tool, args)
     except InvalidParams as exc:
-        err = GauntletError("invalid_status" if "status" in str(exc) else "invalid_id", str(exc))
+        msg = str(exc)
+        err = GauntletError("invalid_status" if ("status" in msg or "verdict" in msg) else "invalid_id", msg)
         sys.stderr.write(_dump(err.to_dict()) + "\n")
         return 1
     except GauntletError as exc:

@@ -202,7 +202,7 @@ class ServerToolsTest(unittest.TestCase):
         cls.text = read(skill_md("gauntlet-loop"))
 
     def test_gauntlet_loop_names_all_server_tools(self):
-        self.assertEqual(len(self.server.TOOLS), 15)
+        self.assertEqual(len(self.server.TOOLS), 16)
         for tool in self.server.TOOLS:
             with self.subTest(tool=tool):
                 self.assertIn(f"`{tool}`", self.text)
@@ -284,6 +284,18 @@ class IntakeSkillTest(unittest.TestCase):
     def test_gate_checks_historical_consistency(self):
         self.assertRegex(self.text, r"(?i)settled decisions?")
         self.assertIn("gate", self.text.lower())
+
+    def test_intake_orders_gate_before_plan_and_records_gate_and_out_of_workspace_bars(self):
+        gate_pos = self.text.find("## 4. Gate")
+        plan_pos = self.text.find("## 5. Plan")
+        handoff_pos = self.text.find("## 6. Hand off")
+        self.assertGreater(gate_pos, 0)
+        self.assertGreater(plan_pos, gate_pos)
+        self.assertGreater(handoff_pos, plan_pos)
+        self.assertIn("`gate_record`", self.text)
+        self.assertIn("openspec/changes/<change>/plan.md", self.text)
+        self.assertIn("~/.local/state/gauntlet/bars/", self.text)
+        self.assertIn("explicit approval of the execution plan", self.text.lower())
 
 
 if __name__ == "__main__":

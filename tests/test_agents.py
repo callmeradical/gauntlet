@@ -31,6 +31,7 @@ SERVER_TOOLS = (
     "task_merge",
     "task_rm",
     "review_check",
+    "gate_record",
 )
 MCP_PREFIX = "mcp__plugin_gauntlet_gauntlet__"
 
@@ -292,6 +293,9 @@ class DeltaAndTaskWorkflowTest(unittest.TestCase):
         self.assertIn("t1..tN", text_body)
         self.assertIn("depends_on", text_body)
         self.assertIn("verification", text_body)
+        self.assertIn("purpose", text_body)
+        self.assertIn("json gauntlet-plan", text_body)
+        self.assertIn("~/.local/state/gauntlet/bars/", text_body)
 
     def test_alpha_uses_task_cli_workflow(self):
         text_body = body("alpha")
@@ -304,6 +308,9 @@ class DeltaAndTaskWorkflowTest(unittest.TestCase):
         self.assertIn("`review_check`", text_body)
         self.assertIn('review.gate == "human"', text_body)
         self.assertIn("no extra post-human adversarial review", text_body)
+        self.assertIn("`gate_record`", text_body)
+        self.assertIn("openspec/changes/<change>/plan.md", text_body)
+        self.assertIn("regenerate the missing out-of-workspace critic bars", text_body)
 
 
 if __name__ == "__main__":

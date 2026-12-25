@@ -12,7 +12,7 @@ description: >
 Turn a request into a change the gauntlet can build without guessing.
 
 ```
-PRD (what, why) → grilling (no open questions) → OpenSpec (how) → gate (eta) → gauntlet
+PRD (what, why) → grilling (no open questions) → OpenSpec (how) → gate (gauntlet:eta) → plan (gauntlet:delta) → approval → gauntlet
 ```
 
 Run intake in the main session: grilling needs the user, and background
@@ -86,6 +86,11 @@ change directory. `gauntlet:eta` audits both artifacts together across four
 orthogonal lenses (Comprehension, Invariant Safety, Blast Radius & Rollback,
 Surface Minimization) from a fresh, zero-context state.
 
+Record `gauntlet:eta`'s outcome durably with `gate_record` (CLI:
+`gauntlet gate record <repo> <change> PASS --prd <prd>` or
+`gauntlet gate record <repo> <change> HOLD --prd <prd> --gap <text>`), so
+companion workflow floors see Gate status before building begins.
+
 Check all of these; `gauntlet:epsilon` re-checks them before building:
 
 - [ ] `gauntlet:eta` returns PASS on the PRD and OpenSpec change together.
@@ -99,14 +104,29 @@ Check all of these; `gauntlet:epsilon` re-checks them before building:
 - [ ] Every task states its verification.
 - [ ] The PRD and the change agree (no requirement in one contradicted by the
       other).
-- [ ] The user approved building it.
 
 A failed check or a `gauntlet:eta` HOLD goes back to the step that owns it:
 what or why → grilling on the PRD; how → the OpenSpec change.
 
-## 5. Hand off
+## 5. Plan
 
-- Commit the PRD and the change on the integration branch.
+Once `gauntlet:eta` returns PASS, run `gauntlet:delta` on the change to
+produce the concrete execution plan before any build loop begins:
+
+- Write the builder-safe execution plan (tracer bullet, vertical slices,
+  slice-scoped `t1..tN` tasks described by delivered purpose/functionality,
+  file-overlap matrix, merge order, and the fenced `json gauntlet-plan`
+  block, with **no** critic bars) to `openspec/changes/<change>/plan.md`.
+- Write the critic bars outside the project workspace to
+  `~/.local/state/gauntlet/bars/<project>--<change>.md` so builders never
+  read them.
+- Present `openspec/changes/<change>/plan.md` to the operator and obtain
+  explicit approval of the execution plan before handing off to build.
+
+## 6. Hand off
+
+- Commit the PRD, OpenSpec change, and approved `plan.md` on the integration
+  branch.
 - Start the gauntlet (**gauntlet-loop** skill): `gauntlet:epsilon` for a
   change with several behaviors, a single `gauntlet:alpha` ⇄ `gauntlet:beta`
   loop for one small task. Pass the PRD and change paths, the integration
